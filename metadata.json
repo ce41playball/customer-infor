@@ -1,0 +1,6 @@
+{
+  "name": "ClientSync 客戶資料建檔工作區",
+  "description": "支援離線資料輸入、Google 試算表雙向自動同步與三級角色權限管理的客戶建檔系統。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

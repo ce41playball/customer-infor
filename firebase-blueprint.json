@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "Retail / individual customer profile record synced with Google Sheets.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique customer record ID matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Customer full name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer mobile or contact phone number.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "address": {
+          "type": "string",
+          "description": "Customer mailing or residential address.",
+          "maxLength": 300
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional customer email address.",
+          "maxLength": 150
+        },
+        "tags": {
+          "type": "array",
+          "description": "Consumption tags (max 10 tags, each max 30 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional customer notes.",
+          "maxLength": 1000
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Soft-delete tombstone for safe two-way Google Sheets sync."
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "description": "ISO-8601 timestamp used for Last-Write-Wins conflict resolution with Google Sheets.",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "description": "Creator display name.",
+          "maxLength": 100
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Last editor Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Last editor display name.",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "phone",
+        "address",
+        "email",
+        "tags",
+        "notes",
+        "isDeleted",
+        "clientUpdatedAt",
+        "createdBy",
+        "createdByName",
+        "updatedBy",
+        "updatedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Three-tier RBAC role assignment for an authenticated team member.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified user email.",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "editor", "viewer"],
+          "description": "Assigned role tier."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of admin who updated this role.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of role assignment."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "updatedBy", "updatedAt"]
+    },
+    "RoleInvite": {
+      "title": "RoleInvite",
+      "description": "Pre-assigned email role invitation created by an admin before user first sign-in.",
+      "type": "object",
+      "properties": {
+        "inviteKey": {
+          "type": "string",
+          "description": "Sanitized deterministic key derived from lowercase email.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Invited user email (lowercase).",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional team member label.",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "editor", "viewer"],
+          "description": "Pre-assigned role tier."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Admin UID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["inviteKey", "email", "displayName", "role", "createdBy", "updatedAt"]
+    },
+    "SyncConfig": {
+      "title": "SyncConfig",
+      "description": "Google Sheets binding and two-way auto-sync configuration.",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "description": "Target Google Spreadsheet ID.",
+          "minLength": 5,
+          "maxLength": 128
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "description": "Target Google Spreadsheet URL.",
+          "maxLength": 300
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "description": "Target Google Spreadsheet title.",
+          "maxLength": 200
+        },
+        "sheetName": {
+          "type": "string",
+          "description": "Target sheet tab name inside the spreadsheet.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "autoSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether periodic automatic two-way sync is enabled."
+        },
+        "syncIntervalSeconds": {
+          "type": "number",
+          "description": "Polling interval in seconds when online."
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "description": "ISO-8601 timestamp of last successful sync.",
+          "maxLength": 40
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Admin UID who last modified sync config.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "spreadsheetId",
+        "spreadsheetUrl",
+        "spreadsheetTitle",
+        "sheetName",
+        "autoSyncEnabled",
+        "syncIntervalSeconds",
+        "lastSyncedAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "SyncLog": {
+      "title": "SyncLog",
+      "description": "Immutable audit log of Google Sheets synchronization runs.",
+      "type": "object",
+      "properties": {
+        "executedBy": {
+          "type": "string",
+          "description": "UID of user who ran sync.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "executedByName": {
+          "type": "string",
+          "description": "Display name of user who ran sync.",
+          "maxLength": 100
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["bidirectional", "push", "pull"],
+          "description": "Sync direction."
+        },
+        "pushedCount": {
+          "type": "number",
+          "description": "Records pushed to Google Sheets."
+        },
+        "pulledCount": {
+          "type": "number",
+          "description": "Records pulled from Google Sheets."
+        },
+        "conflictCount": {
+          "type": "number",
+          "description": "Conflicts resolved via Last-Write-Wins."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "partial", "error"],
+          "description": "Sync execution status."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Human-readable sync summary.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "executedBy",
+        "executedByName",
+        "direction",
+        "pushedCount",
+        "pulledCount",
+        "conflictCount",
+        "status",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer records managed by admin/editor and viewed by viewer."
+    },
+    "/user_roles/{userId}": {
+      "schema": { "$ref": "#/entities/UserRole" },
+      "description": "Three-tier RBAC role assignments keyed by Firebase UID."
+    },
+    "/role_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoleInvite" },
+      "description": "Pre-assigned email role invitations managed by admins."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SyncConfig" },
+      "description": "Google Sheets sync configuration (document ID: sheets_sync)."
+    },
+    "/sync_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SyncLog" },
+      "description": "Immutable synchronization audit log entries."
+    }
+  }
+}

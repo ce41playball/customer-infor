@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email.lower() == 'shihyi1104@gmail.com';
+    }
+
+    function hasRoleDoc() {
+      return isVerified() && exists(/databases/$(database)/documents/user_roles/$(request.auth.uid));
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/user_roles/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (hasRoleDoc() && getUserRole() == 'admin');
+    }
+
+    function isEditor() {
+      return hasRoleDoc() && getUserRole() == 'editor';
+    }
+
+    function isViewer() {
+      return hasRoleDoc() && getUserRole() == 'viewer';
+    }
+
+    function isTeamMember() {
+      return isAdmin() || isEditor() || isViewer();
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function inviteKeyForAuth() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function hasValidInviteForRole(role) {
+      return exists(/databases/$(database)/documents/role_invites/$(inviteKeyForAuth()))
+        && get(/databases/$(database)/documents/role_invites/$(inviteKeyForAuth())).data.email == request.auth.token.email.lower()
+        && get(/databases/$(database)/documents/role_invites/$(inviteKeyForAuth())).data.role == role;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 30));
+    }
+
+    function isValidCustomerShape(data, customerId) {
+      return data.keys().hasAll([
+        'id', 'name', 'phone', 'address', 'email', 'tags', 'notes',
+        'isDeleted', 'clientUpdatedAt', 'createdBy', 'createdByName',
+        'updatedBy', 'updatedByName', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'phone', 'address', 'email', 'tags', 'notes',
+        'isDeleted', 'clientUpdatedAt', 'createdBy', 'createdByName',
+        'updatedBy', 'updatedByName', 'createdAt', 'updatedAt'
+      ])
+      && data.id == customerId
+      && isValidId(data.id)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 32
+      && data.address is string && data.address.size() <= 300
+      && data.email is string && data.email.size() <= 150
+      && isValidTags(data.tags)
+      && data.notes is string && data.notes.size() <= 1000
+      && data.isDeleted is bool
+      && data.clientUpdatedAt is string && data.clientUpdatedAt.size() >= 10 && data.clientUpdatedAt.size() <= 40
+      && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+      && data.createdByName is string && data.createdByName.size() <= 100
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+      && data.updatedByName is string && data.updatedByName.size() <= 100
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserRoleShape(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'updatedBy', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.role in ['admin', 'editor', 'viewer']
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoleInviteShape(data, inviteId) {
+      return data.keys().hasAll(['inviteKey', 'email', 'displayName', 'role', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['inviteKey', 'email', 'displayName', 'role', 'createdBy', 'updatedAt'])
+        && data.inviteKey == inviteId
+        && isValidId(data.inviteKey)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.role in ['admin', 'editor', 'viewer']
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncConfigShape(data) {
+      return data.keys().hasAll([
+        'spreadsheetId', 'spreadsheetUrl', 'spreadsheetTitle', 'sheetName',
+        'autoSyncEnabled', 'syncIntervalSeconds', 'lastSyncedAt', 'updatedBy', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'spreadsheetId', 'spreadsheetUrl', 'spreadsheetTitle', 'sheetName',
+        'autoSyncEnabled', 'syncIntervalSeconds', 'lastSyncedAt', 'updatedBy', 'updatedAt'
+      ])
+      && data.spreadsheetId is string && data.spreadsheetId.size() >= 5 && data.spreadsheetId.size() <= 128
+      && data.spreadsheetUrl is string && data.spreadsheetUrl.size() <= 300
+      && data.spreadsheetTitle is string && data.spreadsheetTitle.size() <= 200
+      && data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 100
+      && data.autoSyncEnabled is bool
+      && data.syncIntervalSeconds is number && data.syncIntervalSeconds >= 10 && data.syncIntervalSeconds <= 3600
+      && data.lastSyncedAt is string && data.lastSyncedAt.size() <= 40
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncLogShape(data) {
+      return data.keys().hasAll([
+        'executedBy', 'executedByName', 'direction', 'pushedCount',
+        'pulledCount', 'conflictCount', 'status', 'summary', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'executedBy', 'executedByName', 'direction', 'pushedCount',
+        'pulledCount', 'conflictCount', 'status', 'summary', 'createdAt'
+      ])
+      && data.executedBy == request.auth.uid
+      && data.executedByName is string && data.executedByName.size() <= 100
+      && data.direction in ['bidirectional', 'push', 'pull']
+      && data.pushedCount is number && data.pushedCount >= 0
+      && data.pulledCount is number && data.pulledCount >= 0
+      && data.conflictCount is number && data.conflictCount >= 0
+      && data.status in ['success', 'partial', 'error']
+      && data.summary is string && data.summary.size() <= 500
+      && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Customers Collection
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isTeamMember();
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        (resource.data.id is string && isTeamMember())
+      );
+
+      allow create: if isValidId(customerId)
+        && isVerified()
+        && isValidCustomerShape(incoming(), customerId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isEditor() && incoming().isDeleted == false)
+        );
+
+      allow update: if isValidId(customerId)
+        && isVerified()
+        && isValidCustomerShape(incoming(), customerId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdByName == existing().createdByName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isEditor()
+            && existing().isDeleted == false
+            && incoming().isDeleted == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'phone', 'address', 'email', 'tags', 'notes',
+              'clientUpdatedAt', 'updatedBy', 'updatedByName', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // 2. User Roles Collection (PII isolated to owner or Admin)
+    match /user_roles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isValidUserRoleShape(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && incoming().updatedBy == request.auth.uid
+            && (
+              (isBootstrappedAdmin() && incoming().role == 'admin') ||
+              hasValidInviteForRole(incoming().role) ||
+              (!exists(/databases/$(database)/documents/role_invites/$(inviteKeyForAuth())) && incoming().role == 'viewer')
+            )
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidUserRoleShape(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Role Invites Collection (Email-based pre-assignment by Admin)
+    match /role_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isAdmin() ||
+        (isVerified() && resource.data.email == request.auth.token.email.lower())
+      );
+      allow list: if isAdmin();
+
+      allow create, update: if isValidId(inviteId)
+        && isAdmin()
+        && isValidRoleInviteShape(incoming(), inviteId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(inviteId) && (
+        isAdmin() ||
+        (isVerified() && existing().email == request.auth.token.email.lower())
+      );
+    }
+
+    // 4. App Settings Collection (Admin manages, Team reads)
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'sheets_sync' && isTeamMember();
+      allow list: if false;
+
+      allow create, update: if isValidId(settingId)
+        && settingId == 'sheets_sync'
+        && isAdmin()
+        && isValidSyncConfigShape(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(settingId) && settingId == 'sheets_sync' && isAdmin();
+    }
+
+    // 5. Sync Logs Collection (Immutable Audit Log)
+    match /sync_logs/{logId} {
+      allow get: if isValidId(logId) && isTeamMember();
+      allow list: if isVerified() && (isBootstrappedAdmin() || (resource.data.executedBy is string && isTeamMember()));
+
+      allow create: if isValidId(logId)
+        && isVerified()
+        && (isAdmin() || isEditor())
+        && isValidSyncLogShape(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}
