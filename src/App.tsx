@@ -179,7 +179,7 @@ export default function App() {
                 }
               }
             } catch {
-              // ignore invite lookup failure offline
+              // ignore if no invite exists
             }
           }
 
@@ -199,16 +199,22 @@ export default function App() {
             try {
               await deleteDoc(doc(db, 'role_invites', invKey));
             } catch {
-              // ignore
+              // ignore cleanup error
             }
           }
         }
+        if (active && isBootstrapped) {
+          setRole('admin');
+          setRoleResolved(true);
+        }
       } catch (err) {
         console.warn('Role initialization deferred or failed:', err);
+        if (active && isBootstrapped) {
+          setRole('admin');
+          setRoleResolved(true);
+        }
       }
     };
-
-    ensureRoleDoc();
 
     const unsubRole = onSnapshot(
       doc(db, 'user_roles', user.uid),
@@ -216,13 +222,15 @@ export default function App() {
         if (!active) return;
         if (isBootstrapped) {
           setRole('admin');
+          setRoleResolved(true);
         } else if (snap.exists()) {
           const data = snap.data() as UserRoleRecord;
           setRole(data.role || 'viewer');
+          setRoleResolved(true);
         } else {
-          setRole('viewer');
+          // Wait for ensureRoleDoc() to finish creating user_roles/{uid}
+          setRoleResolved(false);
         }
-        setRoleResolved(true);
       },
       (err) => {
         if (!active) return;
@@ -238,6 +246,8 @@ export default function App() {
         }
       }
     );
+
+    ensureRoleDoc();
 
     return () => {
       active = false;

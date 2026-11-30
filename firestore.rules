@@ -174,10 +174,7 @@ service cloud.firestore {
     // 1. Customers Collection
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && isTeamMember();
-      allow list: if isVerified() && (
-        isBootstrappedAdmin() ||
-        (resource.data.id is string && isTeamMember())
-      );
+      allow list: if isTeamMember();
 
       allow create: if isValidId(customerId)
         && isVerified()
@@ -255,7 +252,7 @@ service cloud.firestore {
     match /role_invites/{inviteId} {
       allow get: if isValidId(inviteId) && (
         isAdmin() ||
-        (isVerified() && resource.data.email == request.auth.token.email.lower())
+        (isVerified() && inviteId == inviteKeyForAuth())
       );
       allow list: if isAdmin();
 
@@ -289,7 +286,7 @@ service cloud.firestore {
     // 5. Sync Logs Collection (Immutable Audit Log)
     match /sync_logs/{logId} {
       allow get: if isValidId(logId) && isTeamMember();
-      allow list: if isVerified() && (isBootstrappedAdmin() || (resource.data.executedBy is string && isTeamMember()));
+      allow list: if isTeamMember();
 
       allow create: if isValidId(logId)
         && isVerified()
